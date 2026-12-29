@@ -42,7 +42,7 @@ th,td{padding:.65em;border-bottom:1px solid #bbc9c7}
 <article>
 <header>
 <h1>{{ page.title | escape }}</h1>
-<p>Yuhao Cheng · 本站发布于 <time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%Y 年 %-m 月 %-d 日' }}</time> · 约 {{ content | strip_html | strip_newlines | size | plus: 399 | divided_by: 400 | floor }} 分钟阅读</p>
+<p>Yuhao Cheng · 发布于 <time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%Y 年 %-m 月 %-d 日' }}</time> · 约 {{ content | strip_html | strip_newlines | size | plus: 399 | divided_by: 400 | floor }} 分钟阅读</p>
 </header>
 {{ content }}
 </article>
