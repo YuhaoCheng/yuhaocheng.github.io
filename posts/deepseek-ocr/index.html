@@ -6,7 +6,7 @@ permalink: /posts/deepseek-ocr/
 ---
 
 <p>本篇解读，将会分为几个部分：Inspiration, 主要记录一下笔者在看完论文之后的部分感悟；Introduction、Model Architecture、Training Data 和 Evaluation 主要介绍论文中的内容</p>
-<details open><summary>目录</summary><ol><li><a href="#ideas">Inspiration（Takeaways）</a></li><li><a href="#intro">Introduction</a></li><li><a href="#model">Model Architecture</a></li><li><a href="#data">Training Data Composition</a></li><li><a href="#training">Training</a></li><li><a href="#evaluation">Evaluation</a></li><li><a href="#references">Reference</a></li></ol></details>
+<details open><summary>目录</summary><ol><li><a href="#ideas">Inspiration（Takeaways）</a></li><li><a href="#intro">Introduction</a></li><li><a href="#model">Model Architecture</a></li><li><a href="#data">Training Data Composition</a></li><li><a href="#training">Training</a></li><li><a href="#evaluation">Evaluation</a></li></ol></details>
 <h2 id="ideas">Inspiration（Takeaways）</h2>
 <p>文章通过 OCR 这个沟通图像和文本的任务，尝试在 long-context 的压缩任务上做一些探索，主要是在视觉层面的压缩，文章的标题也体现了这一点 ：Contexts Optical Compression</p>
 <p>文章作者在最后的讨论部分（5.Discussion）结合文章最一开始所阐述的 motivation：an initial investigation into the feasibility of compressing long contexts via optical 2D mapping 和实验结果对 long-context 的压缩问题进行了一个具有启发性质的讨论。具体的图示是 Figure 13。笔者在看过之后主要的启发是：在讨论中，文章作者将人脑中的记忆遗忘机制与实验中的压缩趋势进行类比，认为越高的压缩率是可以代表越久远的记忆；并且通过实验结果证明了尽管压缩率很高（约 20 倍），图像中仍具有较多的信息（识别准确率～60%）。</p>
@@ -56,5 +56,3 @@ permalink: /posts/deepseek-ocr/
 <h2 id="evaluation">Evaluation</h2>
 <p>除了在 OCR 的评测数据上的结果之外，文章中比较重要的实验表格是 Table 2，展示了随着压缩率的上升，性能的规律。</p>
 <p><a href="https://arxiv.org/pdf/2510.18234">阅读论文 DeepSeek-OCR: Contexts Optical Compression（含 Table 2）</a></p>
-<h2 id="references">Reference</h2>
-<ul><li><a href="https://www.xiaohongshu.com/explore/68f8c79c0000000007021864">DeepSeek-OCR 很好，但是… - 小红书</a></li><li><a href="https://www.xiaohongshu.com/explore/68f88b26000000000700ce78">再谈 DeepSeek-OCR 的信息压缩论！附实测！ - 小红书</a></li></ul>
