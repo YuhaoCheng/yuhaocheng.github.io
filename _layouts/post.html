@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page.title | escape }} · Yuhao Cheng</title>
+<link rel="icon" href="/images/favicon.ico">
+{% include analytics.html %}
+<style>
+*{box-sizing:border-box}
+body{max-width:800px;margin:auto;padding:0 min(5%,32px) 4rem;background:#fafaf7;color:#172a34;font:18px/1.85 system-ui,sans-serif;overflow-wrap:anywhere}
+a{color:#006961;text-underline-offset:4px}
+nav,footer{display:flex;justify-content:space-between;font-size:16px;padding:1rem 0}
+nav{border-bottom:1px solid #bbc9c7}
+footer{border-top:1px solid #bbc9c7;margin-top:3rem}
+nav a,footer a{text-decoration:none}
+a:hover{text-decoration:underline}
+header{margin:3rem 0 2rem}
+h1,h2,h3{line-height:1.4;text-wrap:balance}
+h1{font-size:clamp(1.8rem,4vw,2.5rem);margin-bottom:.65rem}
+h2,h3{margin-top:2em;scroll-margin-top:1rem}
+header p,figcaption{color:#50646b;font-size:15px}
+details{background:#edf3ef;border-radius:8px;padding:.75rem 1.25rem;font-size:16px}
+summary{cursor:pointer;font-weight:600}
+figure{margin:2rem 0}
+img,video{display:block;max-width:100%;height:auto;margin:auto}
+figcaption{text-align:center}
+blockquote{margin:1.5em 0;padding-left:1em;border-left:3px solid #006961;color:#405761}
+pre,.scroll{overflow:auto;font-size:.88em}
+table{width:100%;min-width:640px;border-collapse:collapse;overflow-wrap:normal;line-height:1.6}
+th{background:#e4f1ed;text-align:left;white-space:nowrap}
+td{vertical-align:top}
+figure a{cursor:zoom-in}
+pre{padding:1rem;background:#edf3ef}
+th,td{padding:.65em;border-bottom:1px solid #bbc9c7}
+@media(max-width:600px){body{font-size:17px}header{margin:2rem 0}}
+</style>
+</head>
+<body id="top">
+<nav><a href="/">Yuhao Cheng</a><a href="/#-blog">返回博客</a></nav>
+<main>
+<article>
+<header>
+<h1>{{ page.title | escape }}</h1>
+<p>Yuhao Cheng · 本站发布于 <time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%Y 年 %-m 月 %-d 日' }}</time> · 约 {{ content | strip_html | strip_newlines | size | plus: 399 | divided_by: 400 | floor }} 分钟阅读</p>
+</header>
+{{ content }}
+</article>
+</main>
+<footer><a href="/#-blog">← 返回博客</a><a href="#top">回到顶部 ↑</a></footer>
+</body>
+</html>

@@ -1,0 +1,60 @@
+---
+layout: post
+title: 解读 DeepSeek-OCR
+date: 2026-12-29
+permalink: /posts/deepseek-ocr/
+---
+
+<p>本篇解读，将会分为几个部分：Inspiration, 主要记录一下笔者在看完论文之后的部分感悟；Introduction、Model Architecture、Training Data 和 Evaluation 主要介绍论文中的内容</p>
+<details open><summary>目录</summary><ol><li><a href="#ideas">Inspiration（Takeaways）</a></li><li><a href="#intro">Introduction</a></li><li><a href="#model">Model Architecture</a></li><li><a href="#data">Training Data Composition</a></li><li><a href="#training">Training</a></li><li><a href="#evaluation">Evaluation</a></li><li><a href="#references">Reference</a></li></ol></details>
+<h2 id="ideas">Inspiration（Takeaways）</h2>
+<p>文章通过 OCR 这个沟通图像和文本的任务，尝试在 long-context 的压缩任务上做一些探索，主要是在视觉层面的压缩，文章的标题也体现了这一点 ：Contexts Optical Compression</p>
+<p>文章作者在最后的讨论部分（5.Discussion）结合文章最一开始所阐述的 motivation：an initial investigation into the feasibility of compressing long contexts via optical 2D mapping 和实验结果对 long-context 的压缩问题进行了一个具有启发性质的讨论。具体的图示是 Figure 13。笔者在看过之后主要的启发是：在讨论中，文章作者将人脑中的记忆遗忘机制与实验中的压缩趋势进行类比，认为越高的压缩率是可以代表越久远的记忆；并且通过实验结果证明了尽管压缩率很高（约 20 倍），图像中仍具有较多的信息（识别准确率～60%）。</p>
+<p>笔者看到网上很多解释，但我想从我自己的角度去理解一下这个结果。</p>
+<p>诚然，对于 long-context 来说使用更少的 Token 去表征，显然会提升 long-context 的效果。不过，当我们面对一个定长的 input sequence 的时候，假设 length=4096，那么我们能不能将这 4096 个 Token 进行一个划分，其中 2048 个 Token 表示 <i>t</i><sub>0</sub> 时刻的状态（即当前状态），<i>t</i><sub>0−1</sub> 由 1024 个 Token 表示，<i>t</i><sub>0−2</sub> 由 512 个 Token 表示，以此类推。我们是不是就可以实现长时间序列的状态的感知，这种思路对于 RL-based 的 Agent 或者 Model 的训练是否有效？</p>
+<figure><a href="/images/deepseek-ocr/memory.png"><img src="/images/deepseek-ocr/memory.png" width="1051" height="533" alt="图 13 · 记忆遗忘与视觉压缩的类比"></a><figcaption>图 13 · 记忆遗忘与视觉压缩的类比</figcaption></figure>
+<p>DeepEncoder 更像是一个可学习的图像 Tokenizer， 一个可以压缩信息的视觉 Tokenizer。</p>
+<p>看完整篇文章之后，我觉得作者在做这篇文章的时候的逻辑是这样的：目前对于 Image 的表示不够高效，如何探索在尽可能少的 Token 情况下表示图片中的信息呢？任一自然图像中的信息其实是不好衡量的，例如一张小猫的图像，不仅蕴含了物种信息，还有和这个猫的个体的信息。这个时候 OCR 就是一个比较好的 Task，因为在 OCR Task 中，一张图片中的信息是可以被量化的，即图片中的文字信息。这个时候只要衡量模型从图片中提取的信息和 ground truth 的差距来表示从图片中提取信息的能力。</p>
+<h2 id="intro">Introduction</h2>
+<p>作者首先对目前的多模态大模型中的视觉信息的处理方法进行了分类，如 Figure 2 中所示。作者认为可以大致分为 3 类: 第一类是以 Vary 为代表的双图像处理器的类型（dual-tower architecture），第二类是以 InternVL 为代表的基于区块的方法（tile-based method），第三类则是以 QwenVL 为代表的编码动态分辨率的方法（adaptive resolution encoding). 作者认为目前的这三种方式都有各自的问题，主要集中在以下几个方面：1. 模型结构的复杂；2.信息表示不高效；3. 推理要求高。笔者认为核心的问题在于前两点，模型结构的复杂和信息表示的低效，因此作者引出了他们提出的新的方法 DeepSeek-OCR</p>
+<figure><a href="/images/deepseek-ocr/encoders.png"><img src="/images/deepseek-ocr/encoders.png" width="1220" height="373" alt="图 2 · 三种视觉编码方案"></a><figcaption>图 2 · 三种视觉编码方案</figcaption></figure>
+<p>笔者将 Figure 2 中提到的不足总结成了下面的这个表格。（P.S. 在整理这部分的时候总感觉很多不足其实主要集中在了信息表示不高效上，结合后面的实验以及整体的 Motivation，我们也能发现文章其实就在如何高效地表征视觉信息上做探索）</p>
+<div class="scroll" tabindex="0"><table><tr><th>结构类型</th><th>模型结构复杂</th><th>信息表示不高效</th><th>推理要求高</th></tr>
+<tr><td>Dual-tower architecture</td><td>Unsupported pipeline parallel, two pre-processes</td><td>Unsupported extreme resolution</td><td>Hard to deploy</td></tr>
+<tr><td>Tile-based method</td><td>—</td><td>Low native resolution, overly small patches, too many vision tokens, small global view</td><td>—</td></tr>
+<tr><td>Adaptive resolution encoding</td><td>—</td><td>Too many vision tokens, need long sequence length, large activations</td><td>Slow inference speed</td></tr>
+</table></div>
+<h2 id="model">Model Architecture</h2>
+<p>DeepSeek-OCR 主要是由两部分构成的，也是常见的 Encoder-decoder 结构。Encoder 部分是由文章的核心工作，DeepEncoder 构成，而 Decoder 部分则是由 MoE 结构的 DeepSeek-3B 来担任。这个地方其实是有一个问题，就是作者一开始就默认使用了 MoE 的结构作为 Decoder，并没有使用更为简单易训的 Dense 结构作为第一步的探索。我有两点猜测：第一，这里如果使用 Dense 模型的话，整体效果显著地差于使用 MoE 结构的模型，所以并没有使用 Dense 模型；第二，作者假设如果 MoE 的效果还不错的话，Dense 模型效果也不会差。不过笔者还是认为，应该做一个对比实验，说不定也可以侧面探索 Dense 模型和 MoE 模型之间的关系。</p>
+<figure><a href="/images/deepseek-ocr/architecture.png"><img src="/images/deepseek-ocr/architecture.png" width="1282" height="544" alt="图 3 · DeepEncoder 与 DeepSeek-3B-MoE 的结构"></a><figcaption>图 3 · DeepEncoder 与 DeepSeek-3B-MoE 的结构</figcaption></figure>
+<p>从模型的输入上来看，DeepEncoder 只接受图像输入，而 Decoder 则会同时接收用户的 Prompt 的输入以及 DeepEncoder 的输入。</p>
+<p>我们也主要来看一下 DeepEncoder 的结构，它主要是由三部分组成的：SAM， Conv 和 CLIP。其中 SAM 是作为“a visual perception feature extraction component dominated by window attention” ，然后 CLIP 作为“a visual knowledge feature extraction component with dense global attention” ，两者中间再通过 Conv 进行连接。整体上的结构出乎意料的简单，没有什么特殊的设计的模块。我们可以用下面这个表格来总结一下 DeepEncoder 的结构设计</p>
+<div class="scroll" tabindex="0"><table><tr><th>模块名称</th><th>参数量</th><th>结构</th><th>作用</th></tr>
+<tr><td>SAM</td><td>80M</td><td>Window attention</td><td>Visual perception feature extraction</td></tr>
+<tr><td>Conv</td><td>—</td><td>2-layer convolution, kernel size 3, stride 2, padding 1, channels 256 → 1024</td><td>将 feature size 进行 16 倍的缩放</td></tr>
+<tr><td>CLIP</td><td>300M</td><td>Global attention</td><td>Visual knowledge feature extraction</td></tr>
+</table></div>
+<p>根据上述的描述，当一个 512 × 512 的图像，经过 DeepEncoder 之后，它所需的 Token 的数量就是 <strong>(512/16 × 512/16)/16 = 64</strong>。第一个 16 是由于会根据 16 个像素分块，而第二个 16 是由于 Conv 进行了 16 倍的缩放。这样也就引出了文章中对于不同分辨率所需要的 Token 数量。如 Table 1 所示。其中 Native 中对于不同的分辨率都做了规定，同时 Dynamic 中是在基于 Native 分辨率的基础上又增加了全局信息。</p>
+<figure><a href="/images/deepseek-ocr/resolution.png"><img src="/images/deepseek-ocr/resolution.png" width="978" height="281" alt="表 1 · 不同分辨率对应的视觉 Token 数量"></a><figcaption>表 1 · 不同分辨率对应的视觉 Token 数量</figcaption></figure>
+<h2 id="data">Training Data Composition</h2>
+<p>文章中说明了训练过程中所使用的数据以及组成，具体我们可以通过下面这个表格进行总结。但文章中对于各个部分详细的组成及详细的数量，并没有进行详细的汇总，下表中由文章明确说明的数据由加粗表示</p>
+<div class="scroll" tabindex="0"><table>
+<tr><th>数据名称</th><th>所占比例</th><th>数量</th><th>作用</th></tr>
+<tr><td>OCR1.0</td><td rowspan="2">70%</td><td><strong>30M（doc OCR，coarse 28M，fine 2M）+ 10M（scene OCR）</strong></td><td>—</td></tr>
+<tr><td>OCR2.0</td><td><strong>10M (charts) + 5M (chemical) + 1M (geometric)</strong></td><td>—</td></tr>
+<tr><td>General Image</td><td><strong>20%</strong></td><td>16M</td><td>Introduce such type of data mainly to preserve the general vision interface, so that researchers interested in our model and general vision task can conveniently advance their work in the future.</td></tr>
+<tr><td>Text-only</td><td><strong>10%</strong></td><td>8M</td><td>Ensure the model’s language capabilities</td></tr>
+<tr><td>Total</td><td>—</td><td>80M</td><td>—</td></tr>
+</table></div>
+<h2 id="training">Training</h2>
+<p>整体的训练过程可以分为两个部分，第一是用于训练 DeepEncoder，第二是训练整体的 Deepseek-OCR。 值得注意的是，在训练过程中，只使用了监督学习的方法，并没有使用强化学习的有关方法。关键的训练过程可以由下表总结。</p>
+<div class="scroll" tabindex="0"><table><tr><th>训练阶段</th><th>数据</th><th>说明</th><th>参数</th><th>算力需求</th></tr>
+<tr><td>Training DeepEncoder</td><td>OCR1.0 + OCR2.0 + 100M sampled from LAION</td><td>使用 OPT-IML 作为 Decoder，训练方式为 next token prediction</td><td>epochs=2，bs=1280，AdamW，cosine annealing scheduler，lr=5e-5，sequence length=4096</td><td>—</td></tr>
+<tr><td>Training DeepSeek-OCR</td><td>OCR1.0 + OCR2.0 + General Image + Text-only</td><td>冻结 SAM 的参数，训练 CLIP 和 DeepSeek3B-MoE 的参数</td><td>bs=640，AdamW，step-based scheduler，lr=3e-5</td><td>20 nodes (each with 8 A100-40G GPUs)</td></tr>
+</table></div>
+<p>通过上述的总结，我们可以发现在训练的时候还是有一些关键的点文章中没有进行详细地阐述：1. 训练 DeepEncoder 的时候，为什么要使用 OPT-IML 这种 Dense 模型作为 Decoder？并且 OPT-IML 其实是有两种模型大小的，一个 30B 一个 175B。以及训练 DeepEncoder 实际需要的算力；2. 在整体的训练过程中为什么需要冻结 SAM 的参数。虽然文章中给出了一个模糊的解释：作者将 SAM 视作 Vision Tokenizer， 将 CLIP 视作 input embedding layer，所以冻结了 SAM 的参数。但是这种假设并没有实际的实验支撑，并且对于 conv 层是否要一同训练也没有明确说明。</p>
+<h2 id="evaluation">Evaluation</h2>
+<p>除了在 OCR 的评测数据上的结果之外，文章中比较重要的实验表格是 Table 2，展示了随着压缩率的上升，性能的规律。</p>
+<p><a href="https://arxiv.org/pdf/2510.18234">阅读论文 DeepSeek-OCR: Contexts Optical Compression（含 Table 2）</a></p>
+<h2 id="references">Reference</h2>
+<ul><li><a href="https://www.xiaohongshu.com/explore/68f8c79c0000000007021864">DeepSeek-OCR 很好，但是… - 小红书</a></li><li><a href="https://www.xiaohongshu.com/explore/68f88b26000000000700ce78">再谈 DeepSeek-OCR 的信息压缩论！附实测！ - 小红书</a></li></ul>
