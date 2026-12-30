@@ -51,6 +51,16 @@ header,section,article{display:block}
 header{padding:30px 0}header img{float:right;width:76px}
 h1{font-size:2rem}h2{margin-bottom:20px}.date{display:block}
 }
+#atlas:not([hidden]){display:grid;grid-template-columns:2.4fr 1fr;gap:28px;align-items:center;margin:20px 0}
+#atlas svg{width:100%;background:#eff4f1;border-radius:10px}
+#points circle{fill:#006961;stroke:#fff;stroke-width:2;cursor:pointer}
+#points .active{fill:#ab542c;stroke-width:3}
+#ranking{max-height:200px;overflow:auto;margin:14px 0}
+#ranking button{display:flex;width:100%;justify-content:space-between;gap:8px;background:none;border:none;font:inherit;font-size:14px;color:inherit;padding:8px 0 12px;position:relative;cursor:pointer}
+#ranking button:after{content:"";position:absolute;bottom:4px;left:0;height:3px;width:var(--share);background:#006961}
+#ranking button.active:after{background:#ab542c}
+.source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #dce3df}
+@media(max-width:720px){#atlas:not([hidden]){grid-template-columns:1fr;gap:14px}}
 </style>
 </head>
 <body>
@@ -71,6 +81,9 @@ h1{font-size:2rem}h2{margin-bottom:20px}.date{display:block}
 <article lang="zh-CN"><div><a href="/posts/deepseek-ocr/">解读 DeepSeek-OCR</a><br>
 <small>如何用更少的视觉 Token 表示长上下文？从 DeepEncoder 的结构和训练过程，谈到智能体如何分配不同时间的记忆预算。</small></div>
 <span class="date">Nov 5, 2025</span></article>
+<article lang="zh-CN"><div><a href="/posts/deepseek-v3-2-exp/">解读 DeepSeek-V3.2-Exp</a><br>
+<small>从训练过程和实验结果出发，拆解 Lightning Indexer 与 Top-K Selector 如何降低长上下文推理成本。</small></div>
+<span class="date">Oct 15, 2025</span></article>
 </div></section>
 <section id="-publications"><h2>Selected papers</h2><div>
 <article><div><a href="https://arxiv.org/abs/2605.06664">BAMI: Training-Free Bias Mitigation in GUI Grounding</a><br><small>B Zhang, B Zhang, B Wang, W Zheng, <b>Y Cheng</b>, L Tang, Y Yan, J Zhou et al.</small><div class="tags"><span>Computer-use Agent (CUA)</span><span>GUI Grounding</span><span>Training-Free Bias Mitigation</span></div></div><span class="date">CVPR 2026</span></article>
@@ -120,10 +133,19 @@ h1{font-size:2rem}h2{margin-bottom:20px}.date{display:block}
 </div></section>
 <section><h2>Service</h2><div>Reviewer for CVPR, ICCV, AAAI, ACM Multimedia, WACV and IEEE Transactions on Multimedia. Member of IEEE and ACM.</div></section>
 <footer>
-<h2>Visitor statistics</h2>
-<a href="https://info.flagcounter.com/CjiK">
-<img src="https://s05.flagcounter.com/count2/CjiK/bg_FAFAF7/txt_172A34/border_FAFAF7/columns_3/maxflags_12/viewers_0/labels_1/pageviews_1/flags_0/percent_0/" alt="Homepage pageviews and visitors by country or region">
-View all countries and regions ↗</a><br>
-<small>Homepage views and unique visitors by country or region since Dec 30, 2026 · <a href="https://flagcounter.com/privacy.html">Flag Counter privacy policy</a></small>
+<h2 id="visitor-map">Visitor map</h2>
+<div id="atlas" hidden>
+<svg viewBox="0 0 900 458" aria-label="Visitor distribution by country or region">
+<path id="grid" stroke="#dce6e2" fill="none"/>
+<path id="land" fill="#c8d9d4"/>
+<g id="points"></g>
+</svg>
+<div><strong id="totals"></strong><div id="ranking"></div><small id="selection" aria-live="polite"></small></div>
+</div>
+<div class="source">
+<a href="https://info.flagcounter.com/CjiK"><img src="https://s05.flagcounter.com/mini/CjiK/bg_FAFAF7/txt_172A34/border_FAFAF7/flags_0/" alt="Pageviews on Flag Counter"></a>
+<small>Since Dec 30, 2026 · <a href="https://s05.flagcounter.com/countries/CjiK/">Full statistics ↗</a> · <a href="https://flagcounter.com/privacy.html">Privacy</a></small>
+</div>
 </footer>
+<script src="/assets/visitors.js" defer></script>
 </body></html>

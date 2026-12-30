@@ -1,0 +1,59 @@
+---
+layout: post
+title: 解读 DeepSeek-V3.2-Exp
+date: 2025-10-15
+permalink: /posts/deepseek-v3-2-exp/
+---
+
+<details open><summary>目录</summary><ol><li><a href="#intro">Introduction</a></li><li><a href="#training">Training Process</a></li><li><a href="#results">实验结果</a></li><li><a href="#dsa">Core Method: DSA</a></li><li><a href="#summary">总结</a></li><li><a href="#related">相关内容</a></li></ol></details>
+<h2 id="intro">Introduction</h2>
+<p>文章的标题中是：“Boosting Long-Context Efficiency with DeepSeek Sparse Attention”， 从字面意思的理解上来说，就是通过 DeepSeek Sparse Attention 这一模块来增强模型的长上下文的效率。整篇文章也确实是围绕这一主题展开的</p>
+<p>从效果上来看，DSA 也对于效率的提升有着至关重要的作用。通过论文中的实验，作者也证明了在效率提升的同时，模型效果也没有损失太多。</p>
+<p>文章提出的 DeepSeek-V3.2-Exp 是在 DeepSeek-V3.1-Terminus 的模型基础上添加了 DSA（DeepSeek Sparse Attention）结构之后，通过两阶段的训练过程得到的。下面将首先介绍一下训练过程，然后再详细介绍 DSA 的结构。这样的顺序和论文中的顺序是相反的，但我觉得这样的梳理方式对于我来说是比较流畅的，由简入繁的理解 DeepSeek-V3.2-Exp</p>
+<p>DSA 主要是由两部分组成的，分别是：Lightning Indexer 和 Fine-grained token selector。</p>
+<h2 id="training">Training Process</h2>
+<p>在论文中，整个的训练过程分为了两个大阶段，第一阶段是接续性的预训练（Continued Pre-Training）， 第二阶段是后训练（Post-training）。第一阶段的目的是为了将 DSA 的输出的分布和整体模型的输出分布进行对齐，保证新加入的 DSA 不会影响模型的整体效果。基座模型选择了 DeepSeek-V3.1-Terminus 的 128K 版本。</p>
+<h3>接续性的预训练（Continued Pre-Training）</h3>
+<p>在这个训练过程中，又分了两个阶段（Stage）， 分别是稠密模型预热阶段（Dense Warm-up Stage） 和 稀疏模型训练阶段（Sparse Training Stage）。</p>
+<h4>Dense Warm-up Stage</h4>
+<p>Dense Warm-up Stage 的目的为了初始化 Indexer，保证 indexer 的输出的分布和主模型中的输出是一致的。因此在本阶段中，作者将除了 indexer 之外的模型的参数都 freeze，并且训练的目标是计算 indexer 输出的分布和主模型输出的分布之间的 KL 散度。具体来说，作者会把所有 Attention Head 的输出求和之后经过 L1-norm 作为目标分布。</p>
+<h4>Sparse Training Stage</h4>
+<p>经过 Dense Warm-up Stage 之后，我们有了一个初始化的 indexer。在本阶段中，我们将优化所有的模型参数，但是增加了一个用于选择 Top-k Token 的选择器，在实验的过程中 k=2048</p>
+<h3>后训练（Post-training）</h3>
+<p>后训练在论文中提及其过程是和 V3.1-Terminus 是一样的，主要分为两个过程：Specialist Distillation 和 Mixed RL Training。</p>
+<h4>Specialist Distillation</h4>
+<p>该阶段主要是用于对特定领域能力的增强，主要有：mathematics, competitive programming, general logical reasoning, agentic coding, and agentic search。</p>
+<h4>Mixed RL Training</h4>
+<p>在这一过程中，主要是将模型的 chat 能力和 reasoning 能力进行融合</p>
+<h3>参数总结</h3>
+<p>针对训练过程中的参数进行总结，本文主要给的是有关 pre-training 的参数，对于后训练的参数并没有提及</p>
+<div class="scroll" tabindex="0"><table>
+<tr><th>训练阶段</th><th>参数总结</th><th>Total tokens</th></tr>
+<tr><td>Dense Warm-up Stage</td><td>lr=1e-3, steps=1000, bs=16, sample_length=128K</td><td>1000 × 16 × 128K ≈ 2.1B</td></tr>
+<tr><td>Sparse Training Stage</td><td>lr=7.3e-6, steps=15000, bs=480, sample_length=128K</td><td>15000 × 480 × 128K ≈ 943.7B</td></tr>
+</table></div>
+<h2 id="results">实验结果</h2>
+<p>论文中的实验结果主要是从两个方面去验证提出的 DSA 的有效性，一是从 DSA 不会降低模型效果的方面，二是从 DSA 可以有效降低推理成本方面。首先，从论文中的 Table1 中可以看出，V3.2-Exp 对比其基座模型 V3.1-T 来说，效果没有显著的下降，甚至在某些方面的数据集上有上升例如 BrowseComp、AIME2025。</p>
+<figure><a href="/images/deepseek-v3-2-exp/2-0.png"><img src="/images/deepseek-v3-2-exp/2-0.png" alt="Table 1 · 模型能力对比"></a><figcaption>Table 1 · 模型能力对比</figcaption></figure>
+<p>同时，从推理的成本出发，DSA 又大大缩减了推理所需要的成本，就如论文中的 Figure3 所示，基本上在 prefilling 和 decoding 阶段分别降至原来的约 1/3 和 1/20</p>
+<figure><a href="/images/deepseek-v3-2-exp/2-1.png"><img src="/images/deepseek-v3-2-exp/2-1.png" alt="Figure 3 · Prefilling 和 Decoding 的推理成本"></a><figcaption>Figure 3 · Prefilling 和 Decoding 的推理成本</figcaption></figure>
+<h2 id="dsa">Core Method: DSA</h2>
+<p>根据上述的实验结果，我们不难发现，DSA 有非常好的效果，不仅降低了推理的算力需求，同时还很好地保持了模型的能力。我们就不禁好奇，究竟是怎样的设计使得模型可以达到这样的效果。接下来我们就详细介绍一下 DSA 的结构。 首先 DSA 的结构示意图如下图所示：</p>
+<figure><a href="/images/deepseek-v3-2-exp/3-0.png"><img src="/images/deepseek-v3-2-exp/3-0.png" alt="DeepSeek Sparse Attention 结构"></a><figcaption>DeepSeek Sparse Attention 结构</figcaption></figure>
+<p>其中绿色的部分代表了 DSA 执行，我们也不难看出，DSA 主要是包括两个模块，分别是 Lightning indexer 和 Top-K Selector</p>
+<h3>Lightning Indexer（闪电索引器）</h3>
+<p>闪电索引器的核心任务是为每一个查询 Token（query token）<i>h</i><sub>t</sub> ∈ ℝ<sup>d</sup> 高效地计算其与所有在它之前的上下文 Token <i>h</i><sub>s</sub> ∈ ℝ<sup>d</sup>（s &lt; t）之间的相关性得分，这个得分被称为索引分（index score）。具体的计算公式如下：</p>
+<div class="scroll" tabindex="0"><math display="block">
+<msub><mi>I</mi><mrow><mi>t</mi><mo>,</mo><mi>s</mi></mrow></msub><mo>=</mo>
+<munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>H</mi><mi>I</mi></msub></munderover>
+<msubsup><mi>w</mi><mrow><mi>t</mi><mo>,</mo><mi>j</mi></mrow><mi>I</mi></msubsup><mo>⋅</mo><mi>ReLU</mi><mo>(</mo>
+<msubsup><mi>q</mi><mrow><mi>t</mi><mo>,</mo><mi>j</mi></mrow><mi>I</mi></msubsup><mo>⋅</mo><msubsup><mi>k</mi><mi>s</mi><mi>I</mi></msubsup><mo>)</mo>
+</math></div>
+<h3>Top-K Selector（细粒度 Token 选择与注意力计算）</h3>
+<p>这个模块的工作也是非常的直接：从所有的历史 Token 中，挑选出索引分最高的 Top-k 个 Token。通过这样的方式，可以将计算复杂度从 L² 降低到 Lk。</p>
+<h2 id="summary">总结</h2>
+<p>文章提出一个简单有效的结构，DSA，通过计算 Token 的索引分，筛选其中的 Top-K 仅和筛选出的向量进行计算，进而达到减少运算量的目的</p>
+<h2 id="related">相关内容</h2>
+<ul><li>相当于是动态的 Sparse Attention 窗口</li><li>MLA</li><li>线性注意力</li><li>Qwen-next</li>
+<li><a href="https://zhuanlan.zhihu.com/p/1956119982858561055">DeepSeek-V3.2-Exp 论文详细解读 · 知乎</a></li>
+<li><a href="https://zhuanlan.zhihu.com/p/1956798179065443580">DeepSeek-V3.2-Exp 源码逻辑与模型结构 · 知乎</a></li></ul>
