@@ -1,0 +1,146 @@
+---
+layout: post
+title: 为 Verl-agent 框架添加新游戏环境的实现与优化
+date: 2025-09-10
+permalink: /posts/verl-agent/
+---
+<details open><summary>目录</summary><ol><li><a href="#intro">Introduction</a></li><li><a href="#steps">Steps</a></li><li><a href="#module">Step 1 · 创建环境模块</a></li><li><a href="#prompt">Step 2 · 定义环境 Prompt</a></li><li><a href="#register">Step 3 · 在 agent_system 中注册新环境</a></li><li><a href="#conclusion">Conclusion</a></li></ol></details>
+<h2 id="intro">Introduction</h2>
+<p>在基于 VeRL 框架开展游戏环境模型训练的过程中，笔者发现已有开源项目（verl-agent）实现了与需求匹配的核心功能，仅需补充对应游戏环境即可完成集成。因此，本文旨在记录为 verl-agent 框架添加新游戏环境的完整过程，为同类需求的开发者提供参考。</p>
+<p>原始 verl-agent 框架虽已集成多个环境，提供了丰富的选择，但在实际实验中，笔者发现其仍存在两点与需求不匹配的不足：</p>
+<ol>
+<li>对新版 GYM（即 gymnasium）缺乏良好支持；且原始项目 README中明确提示，不同环境需创建独立 conda 环境以避免依赖冲突，这对需同时实验多个环境的场景而言极为不便。</li>
+<li>模型探索环境时，仅对 observation 的 Prompt 进行了定制，未针对系统提示（system prompt）与用户查询提示（user query prompt）做区分配置，限制了大语言模型（LLM）与环境交互的灵活性。</li>
+</ol>
+<p>为解决上述问题，并向其他开发者分享具体实现流程，笔者撰写了本文。</p>
+<h2 id="steps">Steps</h2>
+<p>根据 verl-agent 框架的官方文档及代码结构，添加新游戏环境的核心流程可分为以下三步：</p>
+<ol>
+<li>创建环境模块（定义环境逻辑与动作映射）</li>
+<li>定义环境专属 Prompt（区分 system 与 user query）</li>
+<li>在 agent_system 中注册新环境（确保框架可调用）</li>
+</ol>
+<p>下文将依次详细阐述各步骤的实现细节。</p>
+<h2 id="module">Step 1 · 创建环境模块</h2>
+<p>新环境模块的存放路径为<code>$VERL_AGENT_ROOT/agent_system/environments/env_package</code>，下文统一用<code>$ENV_PACKAGE_ROOT</code> 指代该路径。该文件夹下为一个完整的 Python 模块，核心包含两类文件：定义环境运行逻辑的环境文件与解析 LLM 动作输出的动作映射文件。</p>
+<p>原始 verl-agent 项目中，所有环境的上述两类文件均统一命名为<code>envs.py</code>与<code>projection.py</code>，推测是出于统一命名规范的考虑。但在多环境实验场景中，这种命名方式易导致文件混淆。因此，笔者在添加新环境时，为环境文件与动作映射文件均添加了环境标识前缀（如<code>custom_envs.py</code> ），仅需在模块的<code>__init__.py</code> 中正确配置引用路径即可，不影响框架调用。</p>
+<h3>Package 结构</h3>
+<pre tabindex="0"><code>--$ENV_PACKAGE_ROOT
+|--__init__.py          # 模块导出配置
+|--custom_envs.py       # 定义环境工作器，封装多线程版本
+|--custom_projection.py # 从LLM文本输出中提取符合格式的动作</code></pre>
+<p>各文件的核心功能与代码示例如下：</p>
+<ul>
+<li><code>custom_envs.py</code> ：定义单线程环境逻辑，并基于 Ray 框架封装为多线程版本，便于后续并行训练调用。</li>
+<li><code>custom_projection.py</code> ：实现动作映射函数，将 LLM 输出的文本转换为环境可识别的结构化动作。</li>
+<li><code>__init__.py</code> ：导出上述两个文件中的核心类与函数，供框架注册环节调用，内容简洁，代码示例如下：</li>
+</ul>
+<pre tabindex="0"><code># 从环境文件导出多线程环境工厂方法
+from .custom_envs import build_custom_envs
+# 从动作映射文件导出动作解析函数
+from .custom_projection import custom_projection</code></pre>
+<h3><code>custom_envs.py</code> 实现细节</h3>
+<p>参考 verl-agent 现有环境的代码结构，该文件核心包含三部分内容，需根据新游戏环境的规则调整关键逻辑：</p>
+<h4>1. <code>CustomWorker</code> （单线程环境工作器）</h4>
+<p>核心是实现游戏环境的基础交互逻辑，包括：</p>
+<ul>
+<li>初始化（<code>__init__</code> ）：加载游戏环境、配置初始参数（如玩家生命值、游戏规则等）；</li>
+<li>动作执行（step ）：接收动作指令，更新游戏状态（如移动角色、计算得分等），返回新状态与奖励；</li>
+<li>环境重置（reset ）：游戏结束后重置状态，准备下一轮交互。</li>
+</ul>
+<p>需注意：原始 verl-agent 曾使用 ray.remote(num_cpus=0.2) 装饰器直接修饰该类以配置资源，但项目最新更新已将资源配置逻辑调整为在多线程类中动态赋值：env_worker = ray.remote(**resources_per_worker)(<code>CustomWorker</code>)。此调整的优势在于，可通过框架配置文件灵活修改不同环境的计算资源需求，无需修改代码。</p>
+<h4>2. <code>CustomMultiProcessEnv</code>（多线程环境封装类）</h4>
+<p>基于 Ray 框架将单线程的CustomWorker 封装为多线程版本，支持并行训练。该类的核心修改点仅为将原有环境工作器替换为新实现的CustomWorker，其余逻辑（如线程管理、状态同步）与原始框架保持一致，无需改动。</p>
+<h4>3. <code>build_custom_envs</code>（环境工厂方法）</h4>
+<p>接收框架传入的环境配置参数（如线程数、游戏难度等），调用CustomMultiProcessEnv 生成多线程环境实例并返回，代码逻辑简洁，示例如下：</p>
+<pre tabindex="0"><code>def build_custom_envs(config, num_envs: int, is_train: bool):
+    return CustomMultiProcessEnv(
+        config=config,
+        num_envs=num_envs,
+        is_train=is_train
+    )</code></pre>
+<h3><code>custom_projection.py</code> 实现细节</h3>
+<p>该文件的核心是custom_projection 函数，负责从 LLM 输出的文本中提取符合游戏规则的动作。其核心逻辑为文本解析，但需重点关注以下两点，以确保环境稳定运行：</p>
+<ol>
+<li>批量数据处理：由于训练过程中存在并行计算（多环境同时交互），且rollout 次数通常大于 1，函数接收的输入为字符串列表（每个元素对应一个环境的 LLM 输出），因此需通过循环遍历处理每个文本元素，避免单条数据处理导致的并行失效。</li>
+<li>异常场景处理：训练中难免出现 LLM 输出不符合预期的情况（如格式错误、内容为空、动作不在预定义集合内），需为这类场景定义默认动作策略。策略需结合游戏特性设计：例如在 21 点游戏中，若采用保守策略，默认动作为 “停牌”；若采用激进策略，默认动作为 “要牌”；其他游戏需根据核心目标（如生存、得分）适配对应的默认逻辑。</li>
+</ol>
+<h2 id="prompt">Step 2 · 定义环境 Prompt</h2>
+<p>环境 Prompt 的存放路径为<code>$VERL_AGENT_ROOT/agent_system/environments/prompts</code>，下文统一用<code>$PROMPTS_ROOT</code> 指代。Prompt 的核心作用是为 LLM 提供环境描述与决策指引，确保其输出符合环境交互需求。</p>
+<h3>核心操作步骤</h3>
+<ol>
+<li>新建 Prompt 文件：在<code>$PROMPTS_ROOT</code> 目录下新建<code>custom_env_prompts.py</code>，用于定义新环境的专属 Prompt。</li>
+<li>配置模块引入：在<code>$PROMPTS_ROOT</code> 的<code>__init__.py</code> 中添加引入语句：from .custom_env_prompts import *，确保框架可调用新定义的 Prompt。</li>
+<li>区分设计 Prompt：突破原始框架仅支持单一观测 Prompt 的限制，设计系统 Prompt与用户查询 Prompt两类变量，分别承担 “环境规则说明” 与 “决策指令引导” 的作用。</li>
+</ol>
+<h3>关键优化：添加 System Prompt</h3>
+<p>原始 verl-agent 中，自定义 Prompt 仅用于构建文本观测（text observation），未区分 system 与 user query，导致 LLM 难以明确自身角色与交互目标。为解决此问题，需先定位 Prompt 的组装逻辑：通过代码追溯发现，LLM 输入的 Prompt 是在<code>$VERL_AGENT_ROOT/agent_system/multi_turn_rollout/rollout_loop.py</code> 文件的 TrajectoryCollector 类的<code>preprocess_single_sample()</code>方法中，通过 chat template 组装生成的。</p>
+<p>基于此，在<code>custom_env_prompts.py</code> 中定义两类 Prompt 变量，示例如下：</p>
+<pre tabindex="0"><code># 系统Prompt：定义LLM角色、游戏核心规则与交互约束
+CUSTOM_SYSTEM_PROMPT = """
+You are an expert player in the [自定义游戏名称] game. Please abide by the following rules:
+1. The game goal is to [说明游戏核心目标，如“收集所有道具并到达终点”].
+2. Available actions are: [列举预定义动作，如“move_up, move_down, pick_item”].
+3. You must output only one action from the available list in each response.
+"""
+# 用户查询Prompt：引导LLM基于当前环境状态输出决策
+CUSTOM_USER_QUERY = """
+Current game state: {observation} (observation will be inserted dynamically).
+Please output the optimal action based on the current state and game rules.
+"""</code></pre>
+<p>随后，在<code>preprocess_single_sample()</code> 方法中动态调用两类 Prompt，完成 chat template 组装，代码示例如下：</p>
+<pre tabindex="0"><code>import agent_system.environments.prompts as env_prompt
+...
+
+class TrajectoryCollector:
+    ...
+
+    def preprocess_single_sample(self, item: int, gen_batch: DataProto, obs: Dict):
+        ...
+        # 通过环境名称匹配当前环境的两类 Prompt
+        system_prompt = getattr(env_prompt, f"{self.config.env.env_name.upper()}_SYSTEM_PROMPT")
+        user_query = getattr(env_prompt, f"{self.config.env.env_name.upper()}_USER_QUERY")
+        # 替换用户查询中的观测变量
+        formatted_user_query = user_query.format(observation=obs["text_obs"])
+        # 组装为模型可识别的对话格式
+        chat = np.array([
+            {"content": system_prompt, "role": "system"},
+            {"content": formatted_user_query, "role": "user"}
+        ])</code></pre>
+<h2 id="register">Step 3 · 在 agent_system 中注册新环境</h2>
+<p>新环境需在 agent_system 中完成注册，才能被框架的训练、验证流程调用。核心操作是修改<code>$VERL_AGENT_ROOT/agent_system/environments/env_manager.py</code> 文件，具体包含两部分内容：</p>
+<h3>3.1 新增 <code>EnvironmentManager</code> 子类</h3>
+<p><code>EnvironmentManager</code> 类是框架与环境交互的 “中间层”，负责环境初始化、状态管理与动作转发。新环境需对应新增一个子类，实现逻辑可参考现有环境的EnvironmentManager 类：</p>
+<ol>
+<li>复制现有类的结构（如__init__ 、step 、reset 方法）；</li>
+<li>修改与新环境相关的配置（如环境名称、Prompt 关联、动作映射函数引用）；</li>
+<li>核心交互逻辑（如状态同步、奖励计算）与原始类保持一致，无需大幅改动，操作具有机械化特点。</li>
+</ol>
+<h3>3.2 补充 <code>make_envs()</code> 方法的构建逻辑</h3>
+<p><code>make_envs()</code> 方法是框架创建环境实例的入口，需为新环境添加对应的构建分支：</p>
+<ol>
+<li>仿照现有环境的if 分支逻辑，通过环境名称（如config.env.env_name == &quot;custom&quot; ）匹配新环境；</li>
+<li>分别配置训练（train）与验证（val）阶段的环境参数，重点注意二者的环境组数量差异 —— 通常验证阶段的环境组数量固定为 1，避免资源浪费。</li>
+</ol>
+<p>示例代码如下：</p>
+<pre tabindex="0"><code>def make_envs(config, is_train: bool) -&gt; EnvironmentManager:
+    env_name = config.env.env_name
+    if env_name == "existing_env":
+        # 现有环境的构建逻辑
+        ...
+    elif env_name == "custom":
+        from .env_package import build_custom_envs, custom_projection
+        # 区分训练与验证阶段的环境数量
+        num_envs = config.train.num_envs if is_train else 1
+        envs = build_custom_envs(config, num_envs, is_train)
+        return CustomEnvironmentManager(
+            envs=envs,
+            projection=custom_projection,
+            config=config
+        )
+    else:
+        raise ValueError(f"Unknown environment: {env_name}")</code></pre>
+<h2 id="conclusion">Conclusion</h2>
+<p>本文围绕 verl-agent 框架添加新游戏环境的核心需求，针对原始框架在新版 gymnasium 支持、多环境实验便捷性及 Prompt 定制化方面的不足，提供了一套完整的实现方案，并系统记录了关键流程与优化细节。</p>
+<p>从技术实现来看，本文的核心贡献体现在三方面：其一，在环境模块构建阶段，通过为环境文件与动作映射文件添加环境标识前缀，解决了多环境文件混淆的问题；同时明确了基于 Ray 框架的多线程环境封装逻辑，以及动作映射函数中异常场景的默认策略设计，为环境稳定运行提供保障。其二，在Prompt 设计环节，突破原始框架的单一 Prompt 限制，提出区分 system 与user query 的方案，通过动态组装逻辑提升了 LLM 与环境交互的灵活性，为不同游戏场景的 Prompt 定制提供扩展空间。其三，在环境注册步骤中，明确了<code>env_manager.py</code> 的修改要点，尤其强调训练与验证阶段环境组数量的差异，确保新环境可被框架正确调用。</p>
+<p>未来可进一步拓展的方向包括：一是适配更多类型的游戏环境（如回合制策略游戏、实时动作游戏），验证方案的通用性；二是开发环境注册的自动化工具，通过脚本生成基础代码模板，减少手动修改配置文件的工作量；三是结合 PPO、DQN 等强化学习算法，优化 LLM 在游戏环境中的决策性能，推动 VeRL 框架在复杂游戏场景中的应用深度。</p>
