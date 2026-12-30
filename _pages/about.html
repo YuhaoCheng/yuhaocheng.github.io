@@ -51,16 +51,21 @@ header,section,article{display:block}
 header{padding:30px 0}header img{float:right;width:76px}
 h1{font-size:2rem}h2{margin-bottom:20px}.date{display:block}
 }
-#atlas:not([hidden]){display:grid;grid-template-columns:2.4fr 1fr;gap:28px;align-items:center;margin:20px 0}
-#atlas svg{width:100%;background:#eff4f1;border-radius:10px}
-#points circle{fill:#006961;stroke:#fff;stroke-width:2;cursor:pointer}
-#points .active{fill:#ab542c;stroke-width:3}
-#ranking{max-height:200px;overflow:auto;margin:14px 0}
-#ranking button{display:flex;width:100%;justify-content:space-between;gap:8px;background:none;border:none;font:inherit;font-size:14px;color:inherit;padding:8px 0 12px;position:relative;cursor:pointer}
-#ranking button:after{content:"";position:absolute;bottom:4px;left:0;height:3px;width:var(--share);background:#006961}
-#ranking button.active:after{background:#ab542c}
-.source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #dce3df}
-@media(max-width:720px){#atlas:not([hidden]){grid-template-columns:1fr;gap:14px}}
+#atlas{margin:18px 0;padding:clamp(12px,3vw,26px);border:1px solid #ceddd7;border-radius:16px;background:linear-gradient(165deg,#f6faf7,#edf4f1);--home:#006961;--away:#ac512c}
+#totals{display:flex;gap:6%;border-bottom:1px dashed #c2d4cf;padding-bottom:14px}
+#totals div{color:#49615d;font-size:clamp(12px,1.5vw,14px)}
+#totals strong{display:block;font:normal clamp(26px,4vw,38px)/1.2 Georgia,serif;color:#172a34}
+#totals div:first-child strong{color:var(--home)}
+#totals div:nth-child(2) strong{color:var(--away)}
+#atlas svg{display:block;width:100%}
+#points g{cursor:pointer}
+#points .active .halo{opacity:.35}
+#ranking{display:flex;flex-wrap:wrap;gap:6px 10px;max-height:120px;overflow:auto}
+#ranking button{background:transparent;cursor:pointer;border:1px solid transparent;border-radius:20px;color:#29423e;font:14px system-ui;padding:6px 10px}
+#ranking button:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tone);margin-right:7px}
+#ranking button.active{background:white;border-color:#cbdbd6}
+.source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+@media(max-width:540px){#totals{justify-content:space-between;gap:6px}#ranking button{font-size:12px;padding:5px}#atlas svg{margin:10px 0}}
 </style>
 </head>
 <body>
@@ -138,17 +143,22 @@ h1{font-size:2rem}h2{margin-bottom:20px}.date{display:block}
 <footer>
 <h2 id="visitor-map">Visitor map</h2>
 <div id="atlas" hidden>
-<svg viewBox="0 0 900 458" aria-label="Visitor distribution by country or region">
-<path id="grid" stroke="#dce6e2" fill="none"/>
-<path id="land" fill="#c8d9d4"/>
+<div id="totals">
+<div>Mainland China<strong></strong></div>
+<div>Other regions<strong></strong></div>
+<div>Total visitors<strong></strong></div>
+</div>
+<svg viewBox="0 0 900 380" role="img" aria-label="Visitor distribution by country or region">
+<defs><pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.9" fill="#97b5ac"/></pattern></defs>
+<path id="land" fill="url(#dots)"/>
 <g id="points"></g>
 </svg>
-<div><strong id="totals"></strong><div id="ranking"></div><small id="selection" aria-live="polite"></small></div>
+<div id="ranking" aria-label="Visitors by country or region"></div>
 </div>
 <div class="source">
 <a href="https://info.flagcounter.com/CjiK"><img src="https://s05.flagcounter.com/mini/CjiK/bg_FAFAF7/txt_172A34/border_FAFAF7/flags_0/" alt="Pageviews on Flag Counter"></a>
 <small>Since Dec 30, 2026 · <a href="https://s05.flagcounter.com/countries/CjiK/">Full statistics ↗</a> · <a href="https://flagcounter.com/privacy.html">Privacy</a></small>
 </div>
 </footer>
-<script src="/assets/visitors.js" defer></script>
+<script src="/assets/visitors.js?v=2" defer></script>
 </body></html>
