@@ -37,14 +37,14 @@ async function showMap() {
       points.append(dot)
       // 相邻地区错开标签，优先标注人数最多的地区。
       const label = document.createElementNS(points.namespaceURI,'g')
-      const width = 144
-      const left = Math.max(76, Math.min(824, x + (code === 'SG' ? 92 : 0)))
+      const width = 182
+      const left = Math.max(94, Math.min(806, x + (code === 'SG' ? 124 : 0)))
       let top = Math.max(20,y-78)
-      while (occupied.some(([a,b]) => Math.abs(left-a)<width+4 && Math.abs(top-b)<36)) top += 38
+      while (occupied.some(([a,b]) => Math.abs(left-a)<width+4 && Math.abs(top-b)<44)) top += 44
       top = Math.min(top,358)
       label.innerHTML = `<path d="M0 0 V${top-y+24} L${left-x} ${top-y}" fill="none" stroke="currentColor" stroke-width="1.6"/>
-        <rect x="${left-x-width/2}" y="${top-y-16}" width="${width}" height="32" rx="16" fill="#fff" stroke="currentColor"/>
-        <text x="${left-x}" y="${top-y+6}" text-anchor="middle" font-size="17" fill="currentColor"></text>`
+        <rect x="${left-x-width/2}" y="${top-y-20}" width="${width}" height="40" rx="20" fill="#fff" stroke="currentColor"/>
+        <text x="${left-x}" y="${top-y+8}" text-anchor="middle" font-size="23" fill="currentColor"></text>`
       label.querySelector('text').textContent = (code === 'CN' ? 'China' : name.length>11 ? code : name) + ' · ' + count
       const pinned = occupied.length < 4 && top < 358
       if (pinned) occupied.push([left,top])

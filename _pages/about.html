@@ -29,8 +29,8 @@ nav,header,section,article{display:flex;gap:1.5rem}
 nav{padding:20px 0;border-bottom:1px solid #bbc9c7;flex-wrap:wrap;font-size:14px}
 nav a:first-child{margin-right:auto;font-weight:750}
 header{align-items:center;padding:55px 0;gap:6%}
-footer{border-top:1px solid #94a9a8;padding-top:28px}
-footer img{display:block;max-width:100%;height:auto;margin:14px 0}
+footer{border-top:1px solid #94a9a8;padding-top:16px}
+footer img{display:block;max-width:100%;height:auto;margin:6px 0}
 header img{width:22%;aspect-ratio:1;object-fit:cover;border-radius:50%}
 h1,h2{font:normal 3.5rem/1.1 Georgia,serif;margin:0}
 h2{font-size:1.55rem;flex:0 0 22%}
@@ -51,21 +51,27 @@ header,section,article{display:block}
 header{padding:30px 0}header img{float:right;width:76px}
 h1{font-size:2rem}h2{margin-bottom:20px}.date{display:block}
 }
-#atlas{margin:18px 0;padding:clamp(12px,3vw,26px);border:1px solid #ceddd7;border-radius:16px;background:linear-gradient(165deg,#f6faf7,#edf4f1);--home:#006961;--away:#ac512c}
-#totals{display:flex;gap:6%;border-bottom:1px dashed #c2d4cf;padding-bottom:14px}
-#totals div{color:#49615d;font-size:clamp(12px,1.5vw,14px)}
-#totals strong{display:block;font:normal clamp(26px,4vw,38px)/1.2 Georgia,serif;color:#172a34}
+#visitor-map{font-size:1.2rem;color:#49615d;margin-bottom:8px}
+#atlas:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 44%;align-items:center;column-gap:3%;--home:#006961;--away:#ac512c}
+#totals{display:flex;justify-content:space-between;align-self:end;padding-bottom:9px;border-bottom:1px solid #dce3df}
+#totals div{color:#49615d;font-size:13px}
+#totals strong{display:block;font:normal 22px/1.2 Georgia,serif;color:#172a34}
 #totals div:first-child strong{color:var(--home)}
 #totals div:nth-child(2) strong{color:var(--away)}
-#atlas svg{display:block;width:100%}
+#atlas svg{width:100%;grid-area:1/2/3/3}
 #points g{cursor:pointer}
 #points .active .halo{opacity:.35}
-#ranking{display:flex;flex-wrap:wrap;gap:6px 10px;max-height:120px;overflow:auto}
-#ranking button{background:transparent;cursor:pointer;border:1px solid transparent;border-radius:20px;color:#29423e;font:14px system-ui;padding:6px 10px}
+#ranking{display:flex;flex-wrap:wrap;align-self:start;margin-top:7px;gap:4px;max-height:66px;overflow:auto}
+#ranking button{background:transparent;cursor:pointer;border:1px solid transparent;border-radius:20px;color:#29423e;font:13px system-ui;padding:4px 6px}
 #ranking button:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tone);margin-right:7px}
 #ranking button.active{background:white;border-color:#cbdbd6}
 .source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
-@media(max-width:540px){#totals{justify-content:space-between;gap:6px}#ranking button{font-size:12px;padding:5px}#atlas svg{margin:10px 0}}
+@media(max-width:720px){
+#atlas:not([hidden]){display:block;max-width:420px;margin:auto}
+#atlas svg{display:block;margin:6px auto;max-width:315px}
+#totals div,.source small{font-size:12px}
+#ranking{justify-content:center;margin:0}
+}
 </style>
 </head>
 <body>
@@ -160,5 +166,5 @@ h1{font-size:2rem}h2{margin-bottom:20px}.date{display:block}
 <small>Since Dec 30, 2026 · <a href="https://s05.flagcounter.com/countries/CjiK/">Full statistics ↗</a> · <a href="https://flagcounter.com/privacy.html">Privacy</a></small>
 </div>
 </footer>
-<script src="/assets/visitors.js?v=2" defer></script>
+<script src="/assets/visitors.js?v=3" defer></script>
 </body></html>
